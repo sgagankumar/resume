@@ -2,11 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gagan Kumar - Resume</title>
-<meta http-equiv="refresh" content="0; url=Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf">
-<script>location.replace("Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf");</script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #resume { display: block; width: 100%; height: 100vh; height: 100dvh; border: 0; }
+  #fallback { display: none; padding: 4rem 1.5rem; text-align: center; font-size: 1.125rem; }
+  /* Browsers without a built-in PDF viewer (most phones) get a link instead */
+  .no-pdf #resume { display: none; }
+  .no-pdf #fallback { display: block; }
+  #gem {
+    position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 1;
+    max-width: calc(100vw - 2.5rem); box-sizing: border-box;
+    padding: .75rem 1.25rem; border-radius: 999px;
+    background: #1f4e79; color: #fff; font-weight: 600; text-decoration: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+  }
+  #gem:hover { background: #163a5a; }
+  #gem:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+</style>
+<script>
+  if (navigator.pdfViewerEnabled === false) document.documentElement.classList.add("no-pdf");
+</script>
 </head>
 <body>
-<p><a href="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf">Open resume (PDF)</a></p>
+<iframe id="resume" src="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf#navpanes=0" title="Gagan Kumar's resume"></iframe>
+<p id="fallback"><a href="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf">Open resume (PDF)</a></p>
+<a id="gem" href="https://notebook.google.com/notebook/b97c0319-f796-4ad3-8ca3-c09eb902c642/preview" target="_blank" rel="noopener">Interact with my resume using Gemini Gem</a>
 </body>
 </html>
