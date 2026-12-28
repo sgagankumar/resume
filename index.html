@@ -7,10 +7,32 @@
 <style>
   html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
   #resume { display: block; width: 100%; height: 100vh; height: 100dvh; border: 0; }
-  #fallback { display: none; padding: 4rem 1.5rem; text-align: center; font-size: 1.125rem; }
-  /* Browsers without a built-in PDF viewer (most phones) get a link instead */
-  .no-pdf #resume { display: none; }
-  .no-pdf #fallback { display: block; }
+  #open { margin: 0; padding: 2rem 1rem; text-align: center; }
+  #bar { display: none; }
+  /* Phones and tablets: pages drawn by PDF.js, styled like Chrome's PDF viewer */
+  .mobile body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #282828; }
+  .mobile #bar {
+    display: flex; align-items: center; flex: none; box-sizing: border-box; height: 3.5rem;
+    padding: 0 .25rem 0 1rem; background: #3c3c3c; color: #fff; font-size: .875rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .5); z-index: 1;
+  }
+  #name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  #zoom { min-width: 3rem; padding: .25rem 0; background: #1e1e1e; text-align: center; }
+  #bar button, #bar a {
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+    border: 0; border-radius: 50%; background: none; color: inherit;
+  }
+  #bar button:disabled { opacity: .35; }
+  #bar :is(button, a):active { background: rgba(255, 255, 255, .15); }
+  #bar svg { width: 1.375rem; height: 1.375rem; fill: currentColor; }
+  .mobile #viewer { flex: 1; min-height: 0; overflow: auto; }
+  .mobile #open a { color: #8ab4f8; }
+  .drawing #open { display: none; }
+  /* Bottom padding lets the last lines scroll clear of the chat button */
+  #pages { padding-bottom: 8rem; }
+  .page { position: relative; margin-bottom: .5rem; }
+  .page canvas { display: block; width: 100%; }
+  .page a { position: absolute; }
   #gem-box {
     position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 1;
     max-width: calc(100vw - 2.5rem);
@@ -51,16 +73,108 @@
     background: rgba(32, 33, 36, .9); color: #fff; font-size: .75rem;
   }
 </style>
-<script>
-  if (navigator.pdfViewerEnabled === false) document.documentElement.classList.add("no-pdf");
-</script>
 </head>
 <body>
-<iframe id="resume" src="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf#navpanes=0" title="Gagan Kumar's resume"></iframe>
-<p id="fallback"><a href="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf">Open resume (PDF)</a></p>
+<header id="bar">
+  <span id="name">Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf</span>
+  <button id="out" type="button" aria-label="Zoom out" disabled><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button>
+  <output id="zoom" aria-label="Zoom level">100%</output>
+  <button id="in" type="button" aria-label="Zoom in" disabled><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+  <a href="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf" download aria-label="Download resume"><svg viewBox="0 0 24 24"><path d="M11 4h2v8l3-3 1.4 1.4L12 15.8 6.6 10.4 8 9l3 3zM5 18h14v2H5z"/></svg></a>
+</header>
+<main id="viewer">
+  <p id="open"><a href="Gagan_Kumar_Senior_Backend_Engineer_Resume.pdf">Open resume (PDF)</a></p>
+</main>
 <div id="gem-box">
   <a id="gem" href="https://notebook.google.com/notebook/b97c0319-f796-4ad3-8ca3-c09eb902c642/preview" target="_blank" rel="noopener" aria-describedby="gem-note">Chat with my resume.. !!</a>
   <p id="gem-note">Uses Gemini Notebook. Google sign-in needed.</p>
 </div>
+<script type="module">
+  const PDF = document.querySelector("#open a").href;
+  const viewer = document.getElementById("viewer");
+
+  // Mobile browsers can't show a PDF inside a page reliably, so draw it with PDF.js there
+  if (navigator.pdfViewerEnabled === false || matchMedia("(pointer: coarse)").matches) {
+    const root = document.documentElement;
+    root.classList.add("mobile", "drawing");
+    drawPages()
+      .then(enableZoom)
+      .catch((error) => {
+        console.error(error);
+        root.classList.remove("drawing"); // show the "Open resume" link instead
+      });
+  } else {
+    const frame = document.createElement("iframe");
+    frame.id = "resume";
+    frame.title = "Gagan Kumar's resume";
+    frame.src = PDF + "#navpanes=0";
+    viewer.replaceChildren(frame);
+  }
+
+  async function drawPages() {
+    const pdfjs = await import("./pdfjs/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "./pdfjs/pdf.worker.min.mjs";
+    const pdf = await pdfjs.getDocument({ url: PDF }).promise;
+    const pages = document.createElement("div");
+    pages.id = "pages";
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      // Draw at exactly twice the screen's pixels: scales down cleanly and stays sharp when
+      // pinch-zoomed. Capped at 3000px because iOS limits canvas size
+      const width = Math.min(viewer.clientWidth * devicePixelRatio * 2, 3000);
+      const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", `Resume page ${n}. Use the PDF link for a text version.`);
+      await page.render({ canvas, viewport }).promise;
+      const box = document.createElement("div");
+      box.className = "page";
+      box.append(canvas);
+      // Keep the links in the PDF tappable
+      for (const { url, rect } of await page.getAnnotations()) {
+        if (!url) continue;
+        const [x1, y1] = viewport.convertToViewportPoint(rect[0], rect[1]);
+        const [x2, y2] = viewport.convertToViewportPoint(rect[2], rect[3]);
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.setAttribute("aria-label", url);
+        link.style.left = Math.min(x1, x2) / viewport.width * 100 + "%";
+        link.style.top = Math.min(y1, y2) / viewport.height * 100 + "%";
+        link.style.width = Math.abs(x2 - x1) / viewport.width * 100 + "%";
+        link.style.height = Math.abs(y2 - y1) / viewport.height * 100 + "%";
+        box.append(link);
+      }
+      pages.append(box);
+    }
+    viewer.prepend(pages);
+  }
+
+  function enableZoom() {
+    const steps = [100, 125, 150, 200, 250, 300];
+    const pages = document.getElementById("pages");
+    const zoomIn = document.getElementById("in");
+    const zoomOut = document.getElementById("out");
+    let step = 0;
+    const zoomTo = (next) => {
+      const ratio = steps[next] / steps[step];
+      // Keep the middle of the screen where it is
+      const x = (viewer.scrollLeft + viewer.clientWidth / 2) * ratio - viewer.clientWidth / 2;
+      const y = viewer.scrollTop && (viewer.scrollTop + viewer.clientHeight / 2) * ratio - viewer.clientHeight / 2;
+      step = next;
+      pages.style.width = steps[step] + "%";
+      viewer.scrollTo(x, y);
+      document.getElementById("zoom").textContent = steps[step] + "%";
+      zoomOut.disabled = step === 0;
+      zoomIn.disabled = step === steps.length - 1;
+    };
+    zoomIn.disabled = false;
+    zoomIn.onclick = () => zoomTo(step + 1);
+    zoomOut.onclick = () => zoomTo(step - 1);
+  }
+</script>
 </body>
 </html>
